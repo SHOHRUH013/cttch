@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ctrl.uz — Uy xarajatlari hisoblagich</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f1115">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ctrl.uz">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root{
+    --bg:#0f1115; --card:#171a21; --line:#262b36; --text:#e8ebf0;
+    --muted:#9aa3b2; --accent:#4f8cff; --accent2:#22c55e; --danger:#ef4444;
+    --radius:16px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;}
+  body{background:var(--bg);color:var(--text);line-height:1.5;padding:16px;min-height:100vh;}
+  .wrap{max-width:520px;margin:0 auto;}
+  header{text-align:center;padding:18px 0 8px;}
+  .logo{font-weight:800;font-size:22px;letter-spacing:.5px;}
+  .logo span{color:var(--accent);}
+  .sub{color:var(--muted);font-size:13px;margin-top:4px;}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+        padding:18px;margin-top:16px;}
+  h2{font-size:15px;margin-bottom:12px;color:var(--text);}
+  label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px;}
+  input{width:100%;padding:12px 14px;background:#0d0f14;border:1px solid var(--line);
+        border-radius:10px;color:var(--text);font-size:15px;outline:none;}
+  input:focus{border-color:var(--accent);}
+  .row{display:flex;gap:10px;}
+  .row>div{flex:1;}
+  button{width:100%;padding:14px;border:none;border-radius:12px;font-size:15px;
+          font-weight:700;cursor:pointer;margin-top:16px;background:var(--accent);color:#fff;}
+  button:active{transform:scale(.99);}
+  .btn-ghost{background:transparent;border:1px solid var(--line);color:var(--muted);margin-top:10px;}
+  .result{margin-top:16px;display:none;}
+  .total{font-size:34px;font-weight:800;color:var(--accent2);}
+  .total small{font-size:15px;color:var(--muted);font-weight:600;}
+  .breakdown{margin-top:14px;}
+  .line{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px;}
+  .line span:last-child{font-weight:700;}
+  .perday{margin-top:12px;font-size:13px;color:var(--muted);text-align:center;}
+  footer{text-align:center;color:var(--muted);font-size:12px;margin:24px 0;}
+  footer a{color:var(--accent);text-decoration:none;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">ctrl<span>.uz</span></div>
+    <div class="sub">Uy xarajatlari hisoblagich — qiyinni oson qilamiz</div>
+  </header>
+
+  <div class="card">
+    <h2>💡 Oylik kommunal xarajatlaringizni kiriting</h2>
+
+    <label>Svet (elektr) — so'm</label>
+    <input id="svet" type="number" inputmode="numeric" placeholder="masalan: 85000">
+
+    <label>Suv — so'm</label>
+    <input id="suv" type="number" inputmode="numeric" placeholder="masalan: 30000">
+
+    <label>Gaz — so'm</label>
+    <input id="gaz" type="number" inputmode="numeric" placeholder="masalan: 45000">
+
+    <div class="row">
+      <div>
+        <label>Internet — so'm</label>
+        <input id="internet" type="number" inputmode="numeric" placeholder="100000">
+      </div>
+      <div>
+        <label>Boshqa — so'm</label>
+        <input id="boshqa" type="number" inputmode="numeric" placeholder="0">
+      </div>
+    </div>
+
+    <button onclick="hisobla()">Hisoblash</button>
+    <button class="btn-ghost" onclick="tozala()">Tozalash</button>
+    <button class="btn-ghost" id="installBtn" style="display:none;" onclick="ornat()">📲 Ilovani o'rnatish</button>
+
+    <div class="result" id="result">
+      <div style="text-align:center;margin-top:6px;">
+        <div class="total" id="total">0 <small>so'm/oy</small></div>
+      </div>
+      <div class="breakdown" id="breakdown"></div>
+      <div class="perday" id="perday"></div>
+      <button class="btn-ghost" onclick="ulash()">📤 Natijani ulashish</button>
+    </div>
+  </div>
+
+  <footer>
+    ctrl.uz · har kuni bitta foydali narsa<br>
+    <a href="https://t.me/ctrl_uz" target="_blank">Telegram kanalimiz</a>
+  </footer>
+</div>
+
+<script>
+  const fields = [
+    {id:'svet', nom:'Svet (elektr)'},
+    {id:'suv', nom:'Suv'},
+    {id:'gaz', nom:'Gaz'},
+    {id:'internet', nom:'Internet'},
+    {id:'boshqa', nom:'Boshqa'}
+  ];
+
+  // Saqlangan qiymatlarni tiklash
+  fields.forEach(f=>{
+    const saved = localStorage.getItem('ctrl_'+f.id);
+    if(saved) document.getElementById(f.id).value = saved;
+  });
+
+  function son(id){
+    const v = parseFloat(document.getElementById(id).value);
+    return isNaN(v) ? 0 : v;
+  }
+  function format(n){
+    return Math.round(n).toLocaleString('ru-RU').replace(/,/g,' ');
+  }
+
+  function hisobla(){
+    let jami = 0;
+    let html = '';
+    fields.forEach(f=>{
+      const v = son(f.id);
+      localStorage.setItem('ctrl_'+f.id, document.getElementById(f.id).value);
+      jami += v;
+      if(v>0) html += `<div class="line"><span>${f.nom}</span><span>${format(v)} so'm</span></div>`;
+    });
+
+    if(jami===0){ alert("Iltimos, kamida bitta xarajatni kiriting."); return; }
+
+    document.getElementById('total').innerHTML = format(jami) + " <small>so'm/oy</small>";
+    document.getElementById('breakdown').innerHTML = html;
+    document.getElementById('perday').textContent =
+      "Kuniga o'rtacha: " + format(jami/30) + " so'm · Yiliga: " + format(jami*12) + " so'm";
+    document.getElementById('result').style.display = 'block';
+    window._jami = jami;
+  }
+
+  function tozala(){
+    fields.forEach(f=>{
+      document.getElementById(f.id).value='';
+      localStorage.removeItem('ctrl_'+f.id);
+    });
+    document.getElementById('result').style.display='none';
+  }
+
+  // ----- PWA: o'rnatish va offline -----
+  let deferredPrompt = null;
+  window.addEventListener('beforeinstallprompt', (e)=>{
+    e.preventDefault();
+    deferredPrompt = e;
+    document.getElementById('installBtn').style.display = 'block';
+  });
+  function ornat(){
+    if(deferredPrompt){
+      deferredPrompt.prompt();
+      deferredPrompt.userChoice.finally(()=>{
+        deferredPrompt = null;
+        document.getElementById('installBtn').style.display = 'none';
+      });
+    } else {
+      alert("O'rnatish uchun: brauzer menyusidan \"Bosh ekranga qo'shish\" (Add to Home screen) ni tanlang.");
+    }
+  }
+  if('serviceWorker' in navigator){
+    window.addEventListener('load', ()=> navigator.serviceWorker.register('sw.js').catch(()=>{}));
+  }
+
+  function ulash(){
+    const matn = "🏠 Mening oylik kommunal xarajatim: " + format(window._jami) +
+                 " so'm\nctrl.uz hisoblagich orqali hisobladim 👉";
+    if(navigator.share){
+      navigator.share({title:'ctrl.uz', text:matn, url:location.href});
+    } else {
+      navigator.clipboard.writeText(matn + " " + location.href);
+      alert("Natija nusxalandi! Endi istalgan joyga joylashtiring.");
+    }
+  }
+</script>
+</body>
+</html>
